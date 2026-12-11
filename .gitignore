@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+.env
+data/
+sync.log
+desktop.ini

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FTMS Treadmill Hub</title>
+<style>
+:root {
+  --bg: #f4f5f7; --card: #ffffff; --text: #1b1f24; --muted: #6a7280; --line: #dde1e7;
+  --accent: #1f6feb; --accent-text: #ffffff; --ok: #1a7f37; --warn: #b42318;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0f1216; --card: #181c22; --text: #e8eaee; --muted: #8b94a3; --line: #2a303a; --accent: #4c8dff; --accent-text: #0b0d10; --ok: #3fb950; --warn: #f97066; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.4 system-ui, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+h1 { font-size: 20px; margin: 0; }
+.status { color: var(--muted); font-size: 14px; }
+.status.on { color: var(--ok); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+@media (min-width: 560px) { .tiles { grid-template-columns: repeat(4, 1fr); } }
+.tile .v { font-size: 30px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.tile .l { color: var(--muted); font-size: 13px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 10px; padding: 10px 16px; cursor: pointer; min-height: 44px; }
+button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+button.danger { color: var(--warn); border-color: var(--warn); }
+button:disabled { opacity: .45; cursor: default; }
+.speed { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; }
+.speed .val { grid-column: 1 / -1; text-align: center; font-size: 22px; font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; margin: 0; display: block; }
+.slidewrap { min-width: 0; }
+.scale { position: relative; height: 34px; margin-top: 2px; --thumb: 16px; }
+.scale .tick { position: absolute; top: 0; width: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; line-height: 1; }
+.scale .tick i { display: block; width: 1px; height: 6px; background: var(--muted); }
+.scale .tick.int i { height: 10px; }
+.scale .tick b { font-weight: 400; margin-top: 3px; }
+button.profile.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 6px 4px; border-bottom: 1px solid var(--line); font-size: 14px; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--muted); font-weight: 500; }
+.daily { max-height: 232px; overflow-y: auto; }
+.daily thead th { position: sticky; top: 0; background: var(--card); }
+tr.we td:first-child { color: var(--accent); }
+tr.sum td { font-weight: 600; border-bottom: 0; }
+canvas { width: 100%; height: 160px; display: block; }
+pre { margin: 0; max-height: 160px; overflow: auto; font-size: 12px; color: var(--muted); white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>FTMS Treadmill Hub</h1>
+    <div id="state" class="status">Not connected</div>
+  </header>
+
+  <div class="card row">
+    <button id="connect" class="primary">Connect</button>
+    <button id="disconnect" disabled>Disconnect</button>
+  </div>
+
+  <div class="card row" id="profiles"></div>
+
+  <div class="tiles">
+    <div class="card tile"><div class="v" id="t-speed">-</div><div class="l">km/h</div></div>
+    <div class="card tile"><div class="v" id="t-dist">-</div><div class="l">distance (m)</div></div>
+    <div class="card tile"><div class="v" id="t-time">-</div><div class="l">time</div></div>
+    <div class="card tile"><div class="v" id="t-kcal">-</div><div class="l">kcal</div></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <button id="start" disabled class="primary">Start</button>
+      <button id="pause" disabled>Pause</button>
+      <button id="stop" disabled class="danger">Stop</button>
+    </div>
+    <div class="speed">
+      <button id="slower" disabled>-0.5</button>
+      <div class="slidewrap">
+        <input id="slider" type="range" min="1" max="12" step="0.5" value="2" disabled>
+        <div class="scale" id="scale"></div>
+      </div>
+      <button id="faster" disabled>+0.5</button>
+      <div class="val"><span id="target">2.0</span> km/h</div>
+    </div>
+  </div>
+
+  <div class="card"><canvas id="chart"></canvas></div>
+  <div class="card">
+    <div class="daily">
+      <table id="daily">
+        <thead><tr><th>Day</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <table id="summary">
+      <thead><tr><th></th><th>Today</th><th>Week</th><th>Month</th><th>Year</th><th>All time</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <div class="card"><pre id="log"></pre></div>
+</main>
+<script src="ftms.js?v=2"></script>
+<script src="errors.js?v=2"></script>
+<script src="app.js?v=6"></script>
+</body>
+</html>

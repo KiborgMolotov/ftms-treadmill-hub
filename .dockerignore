@@ -1,0 +1,10 @@
+.venv
+.git
+.env
+data
+*.py
+!server.py
+*.md
+compose.yaml
+**/desktop.ini
+**/__pycache__
